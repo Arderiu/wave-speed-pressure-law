@@ -61,12 +61,20 @@ x2, c2 = np.array([1.0, R]), np.array([C1, C2])
 width = lambda d: max(PD - compatible(x2, c2, 2, d)[0], compatible(x2, c2, 2, d)[1] - PD) - 5
 print(f"tolerance {100 * brentq(width, 1e-4, 0.05, xtol=1e-7):.2f} %")
 
-section("Independent random speed errors 7 % and 10 %, mean of 100 beats, area law")
+section("Independent random log-speed errors, area law; n beats averaged in log speed before inversion")
 rng = np.random.default_rng(1)
 n = 400_000
-p, pp, _ = invert(C1 * np.exp(rng.normal(0, 0.007, n)), C2 * np.exp(rng.normal(0, 0.010, n)), R, 2)
-print(f"diastolic within 5 mmHg {100 * np.mean(abs(p - PD) < 5):.0f} %, "
-      f"pulse pressure within 5 mmHg {100 * np.mean(abs(pp - (PS - PD)) < 5):.0f} %")
+for s1, s2, beats in ((0.01, 0.01, 1), (0.07, 0.10, 1), (0.07, 0.10, 10), (0.07, 0.10, 100)):
+    root_n = np.sqrt(beats)   # averaging log speeds over n beats divides each standard deviation by sqrt(n)
+    c1 = C1 * np.exp(rng.normal(0, s1 / root_n, n))
+    c2 = C2 * np.exp(rng.normal(0, s2 / root_n, n))
+    p, pp, _ = invert(c1, c2, R, 2)
+    ok = np.isfinite(p)   # no admissible fit when h2 <= 0; counted as a miss
+    lo, hi = np.percentile(p[ok], [2.5, 97.5])
+    ql, qh = np.percentile(pp[ok], [2.5, 97.5])
+    print(f"{100 * s1:.0f} % / {100 * s2:.0f} %, {beats:3d} beats: diastolic 95 % [{lo:.0f}, {hi:.0f}], "
+          f"within 5 mmHg {100 * np.mean(ok & (abs(p - PD) < 5)):.0f} % | pulse 95 % [{ql:.0f}, {qh:.0f}], "
+          f"within 5 mmHg {100 * np.mean(ok & (abs(pp - (PS - PD)) < 5)):.0f} %")
 
 section("Table I: diastolic and pulse pressure from the same two speeds")
 for name, (pd, ps, g) in PROFILES.items():
@@ -79,14 +87,14 @@ for name, (pd, ps, g) in PROFILES.items():
 # Langewouters et al. (1984) arctangent law, A = A_m [1/2 + arctan((P - p0) / p1) / pi], with age regressions.
 out = []
 for sex, a0 in (("male", 76), ("female", 72)):
-    for age in range(20, 90, 10):
+    for age in range(30, 90, 10):   # within the donor age range
         p0, w = a0 - 0.89 * age, 57 - 0.44 * age
         area = lambda P: 0.5 + np.arctan((P - p0) / w) / np.pi
         c = lambda P: np.sqrt(area(P) * np.pi * w * (1 + ((P - p0) / w)**2) * MMHG / RHO)
         r = np.sqrt(area(120.0) / area(75.0))
         out.append([invert(c(75.0), c(120.0), r, m)[:2] for m in (1, 2)])
 out = np.array(out)   # case, law, (diastolic, pulse)
-print(f"Langewouters, ages 20-80, true 75/45 | diameter law {out[:, 0, 0].min():.1f}-{out[:, 0, 0].max():.1f} | "
+print(f"Langewouters, ages 30-80, true 75/45 | diameter law {out[:, 0, 0].min():.1f}-{out[:, 0, 0].max():.1f} | "
       f"area law {out[:, 1, 0].min():.1f}-{out[:, 1, 0].max():.1f} | pulse {out[:, :, 1].min():.1f}-{out[:, :, 1].max():.1f}")
 
 # Simulated carotid of Bantwal et al. (2025), Fig. 5, read from the plotted curves:

@@ -86,20 +86,24 @@ def fig3():
     ax[0].legend(fontsize=6.5, loc="lower right")
     res = {}
     for j, k in enumerate(sheep.ARTERIES):
-        for rows, mk, lab, off, mfc in ((sheep.FIVE, "o", "five positions", -0.12, None),
-                                        (sheep.MID, "s", "middle position", 0.12, "white")):
+        if j % 2 == 0:   # shade alternate arteries so each group of four reads as one column
+            ax[1].axvspan(j - 0.5, j + 0.5, color="0.93", lw=0, zorder=0)
+        for rows, mk, lab, off, mfc in ((sheep.FIVE, "o", "five positions", -0.21, None),
+                                        (sheep.MID, "s", "middle position", 0.07, "white")):
             (p1, pp1), (p2, pp2) = sheep.recover(k, rows=rows)
             res.setdefault(lab, {})[k] = {"diameter": p1, "area": p2, "pp_diameter": pp1, "pp_area": pp2}
-            ax[1].plot(j + off, p2, mk, color=BLUE, ms=4, mfc=mfc)
-            ax[1].plot(j + off, p1, mk, color=RED, ms=4, mfc=mfc)
+            ax[1].plot(j + off, p2, mk, color=BLUE, ms=4.5, mfc=mfc)
+            ax[1].plot(j + off + 0.14, p1, mk, color=RED, ms=4.5, mfc=mfc)
     ax[1].axhline(75, color="k", lw=0.6, ls=":")
     ax[1].set(xticks=range(5), xticklabels=list(sheep.ARTERIES), xlabel="Artery",
-              ylabel="Recovered diastolic (mmHg)", ylim=(0, 130))
+              ylabel="Recovered diastolic (mmHg)", ylim=(0, 175), xlim=(-0.5, 4.5))
+    ax[1].tick_params(axis="x", length=0)
     handles = [plt.Line2D([], [], color=BLUE, marker="o", ls=""), plt.Line2D([], [], color=RED, marker="o", ls=""),
-               plt.Line2D([], [], color="k", marker="o", ls=""),
-               plt.Line2D([], [], color="k", marker="s", mfc="white", ls="")]
-    ax[1].legend(handles, ["Area law", "Diameter law", "Five positions", "Middle position"],
-                 fontsize=6.5, ncol=2, loc="lower right")
+               plt.Line2D([], [], color=BLUE, marker="s", mfc="white", ls=""),
+               plt.Line2D([], [], color=RED, marker="s", mfc="white", ls="")]
+    ax[1].legend(handles, ["Area law, mean of five positions", "Diameter law, mean of five positions",
+                           "Area law, middle position", "Diameter law, middle position"],
+                 fontsize=6, loc="upper right", framealpha=0.9)
     panel_labels(ax)
     fig.tight_layout()
     fig.savefig(OUT / "tbme_fig3_sheep.pdf")

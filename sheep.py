@@ -122,6 +122,25 @@ if __name__ == "__main__":
             (p1, pp1), (p2, pp2) = recover(k, rows=rows)
             print(f"    {k}: diastolic {p1:5.1f}, {p2:5.1f} | pulse {pp1:4.1f}, {pp2:4.1f}")
 
+    print("\n95 % block-bootstrap intervals of recovered diastolic (blocks of 6 frames, 2000 replicates)")
+    rng = np.random.default_rng(3)
+    for label, rows in (("five positions", FIVE), ("middle position", MID)):
+        print(f"  {label}")
+        for k in ARTERIES:
+            p, A = load(k, rows=rows)
+            m = (p >= 50) & (p <= 150)
+            p, y = p[m], np.log(A[m])
+            q = np.polyfit(np.log(p), y, 2)
+            base = np.polyval(q, np.log(p))
+            res, n = y - base, len(p)
+            boot = []
+            for _ in range(2000):
+                i = np.concatenate([np.arange(s, s + 6) for s in rng.integers(0, n - 5, n // 6 + 1)])[:n]
+                x, c = speeds(np.polyfit(np.log(p), base + res[i] * np.sqrt(n / (n - 3)), 2), [75, 120])
+                boot.append([invert(c[0], c[1], x[1], law)[0] for law in (1, 2)])
+            lo, hi = np.nanpercentile(boot, [2.5, 97.5], axis=0)
+            print(f"    {k}: diameter law [{lo[0]:.0f}, {hi[0]:.0f}], area law [{lo[1]:.0f}, {hi[1]:.0f}]")
+
     print("\nDiameter-law diastolic error (mmHg), arteries A-E")
     for label, kw in SENSITIVITY.items():
         row(label, [recover(k, **kw)[0][0] - kw.get("pd", 75) for k in ARTERIES], "7.0f")
