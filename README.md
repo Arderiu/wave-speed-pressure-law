@@ -1,6 +1,6 @@
 # Local wave speed and the arterial pressure law
 
-Code for A. Arderiu, "Can Local Wave Speed Identify the Arterial Pressure Law in Calibration-Free
+Code for A. Arderiu, "Can Local Wave Speed Distinguish Arterial Pressure Laws in Calibration-Free
 Blood Pressure Estimation?" It reproduces every figure and every computed number in the paper.
 
 ```sh
