@@ -1,0 +1,115 @@
+"""Figures 1-3 of the paper. Writes figures/*.pdf and figures/numbers.json with the values they show."""
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+import sheep
+from model import GAMMA, PD, PS, compatible, invert, pressure, profile, speed
+
+OUT = Path(__file__).parent / "figures"
+BLUE, RED, GREY, GOLD = "#1f4e9c", "#b2182b", "#555555", "#c98a00"
+plt.rcParams.update({"font.size": 8, "font.family": "serif", "axes.linewidth": 0.6,
+                     "lines.linewidth": 1.1, "legend.frameon": False, "pdf.fonttype": 42})
+
+
+def panel_labels(axes):
+    for a, t in zip(axes, "ab"):
+        a.set_title(f"({t})", loc="left", fontsize=8)
+
+
+def fig1(R, c1, c2):
+    """Same two speeds, different pressures."""
+    p1, _, b1 = invert(c1, c2, R, 1)
+    x = np.linspace(1, R, 200)
+    curves = [(f"Area law, $p_2$ = {PD:.1f}", speed(x, 2, PD, GAMMA), pressure(x, 2, PD, GAMMA), BLUE, "-"),
+              (f"Diameter law, $p_1$ = {p1:.1f}", speed(x, 1, p1, b1), pressure(x, 1, p1, b1), RED, "--")]
+    for off in (-20.0, 20.0):   # an offset leaves every speed unchanged
+        curves.append((f"Area law + offset {off:+.0f}", speed(x, 2, PD, GAMMA),
+                       off + pressure(x, 2, PD, GAMMA), GREY, ":"))
+    fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.3))
+    for lab, c, P, col, ls in curves:
+        ax[0].plot(100 * (x - 1), c, color=col, ls=ls, label=lab)
+        ax[1].plot(100 * (x - 1), P, color=col, ls=ls, label=lab)
+    ax[0].plot([0, 100 * (R - 1)], [c1, c2], "ko", ms=4, zorder=5)
+    ax[0].set(xlabel="Distension $100(D/D_d-1)$ (%)", ylabel="Local wave speed (m/s)")
+    ax[1].set(xlabel="Distension $100(D/D_d-1)$ (%)", ylabel="Pressure (mmHg)")
+    ax[1].legend(loc="upper left", fontsize=6.5)
+    panel_labels(ax)
+    fig.tight_layout()
+    fig.savefig(OUT / "tbme_fig1_same_speeds.pdf")
+    return {"r": R, "c1": c1, "c2": c2, "p_diameter": float(p1), "b_diameter": b1,
+            "offset_diastolic": [PD - 20, PD + 20]}
+
+
+def fig2(R):
+    """Diastolic pressures compatible with three exact area-law speeds as the tolerance grows."""
+    x = np.array([1.0, (1 + R) / 2, R])
+    c = speed(x, 2, PD, GAMMA)
+    cap = 250.0
+    D = np.logspace(-4, -1, 160)
+    fig, ax = plt.subplots(figsize=(3.45, 2.5))
+    table = {}
+    for m, col, lab, ls, alpha in ((2, BLUE, "Area law", "-", 0.25), (1, RED, "Diameter law", "--", 0.18)):
+        sets = [compatible(x, c, m, d) for d in D]
+        lo = np.array([np.nan if s is None else s[0] for s in sets])
+        hi = np.array([np.nan if s is None else min(s[1], cap) for s in sets])
+        ax.fill_between(100 * D, lo, hi, color=col, alpha=alpha, lw=0)
+        ax.plot(100 * D, lo, color=col, ls=ls, label=lab)
+        ax.plot(100 * D, hi, color=col, ls=ls)
+        table[lab] = {f"{100 * d:g}%": compatible(x, c, m, d) for d in (0.0005, 0.001, 0.01, 0.02, 0.05, 0.1)}
+    ax.axvspan(5.2, 8.0, color=GOLD, alpha=0.15, lw=0)
+    ax.annotate("reported\nrepeatability", xy=(5.5, 190), xytext=(0.9, 190), ha="center", va="center",
+                fontsize=6.5, color="#7a5500", arrowprops=dict(arrowstyle="->", color="#7a5500", lw=0.6))
+    ax.axhline(PD, color="k", lw=0.5, ls=":")
+    ax.set_xscale("log")
+    ax.set(xlim=(0.01, 10), ylim=(0, cap), xlabel="Speed tolerance $100d$ (%)",
+           ylabel="Compatible diastolic (mmHg)")
+    ax.legend(loc="upper left", fontsize=7)
+    fig.tight_layout()
+    fig.savefig(OUT / "tbme_fig2_tolerance.pdf")
+    return table
+
+
+def fig3():
+    """Sheep arteries: law fits to artery C, and diastolic pressure recovered from two derived speeds."""
+    fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.4))
+    p, d, qa, qd = sheep.law_fits("C", sheep.FIVE)
+    pp = np.linspace(50, 150, 100)
+    ax[0].plot(p, d, ".", color="0.6", ms=1.5, label="Measured, artery C")
+    ax[0].plot(pp, np.sqrt(np.polyval(qa, np.log(pp))), color=BLUE, label="Area law fit")
+    ax[0].plot(pp, np.polyval(qd, np.log(pp)), color=RED, ls="--", label="Diameter law fit")
+    ax[0].set(xlabel="Pressure (mmHg)", ylabel="Inner diameter (mm)")
+    ax[0].legend(fontsize=6.5, loc="lower right")
+    res = {}
+    for j, k in enumerate(sheep.ARTERIES):
+        for rows, mk, lab, off, mfc in ((sheep.FIVE, "o", "five positions", -0.12, None),
+                                        (sheep.MID, "s", "middle position", 0.12, "white")):
+            (p1, pp1), (p2, pp2) = sheep.recover(k, rows=rows)
+            res.setdefault(lab, {})[k] = {"diameter": p1, "area": p2, "pp_diameter": pp1, "pp_area": pp2}
+            ax[1].plot(j + off, p2, mk, color=BLUE, ms=4, mfc=mfc)
+            ax[1].plot(j + off, p1, mk, color=RED, ms=4, mfc=mfc)
+    ax[1].axhline(75, color="k", lw=0.6, ls=":")
+    ax[1].set(xticks=range(5), xticklabels=list(sheep.ARTERIES), xlabel="Artery",
+              ylabel="Recovered diastolic (mmHg)", ylim=(0, 130))
+    handles = [plt.Line2D([], [], color=BLUE, marker="o", ls=""), plt.Line2D([], [], color=RED, marker="o", ls=""),
+               plt.Line2D([], [], color="k", marker="o", ls=""),
+               plt.Line2D([], [], color="k", marker="s", mfc="white", ls="")]
+    ax[1].legend(handles, ["Area law", "Diameter law", "Five positions", "Middle position"],
+                 fontsize=6.5, ncol=2, loc="lower right")
+    panel_labels(ax)
+    fig.tight_layout()
+    fig.savefig(OUT / "tbme_fig3_sheep.pdf")
+    return res
+
+
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    R, c1, c2 = profile(PD, PS, GAMMA)
+    numbers = {"fig1": fig1(R, c1, c2), "fig2_three_speed_sets": fig2(R), "fig3_sheep": fig3()}
+    text = json.dumps(numbers, indent=1, default=float)
+    (OUT / "numbers.json").write_text(text + "\n")
+    print(text)
