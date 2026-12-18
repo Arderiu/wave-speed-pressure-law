@@ -45,17 +45,24 @@ def separation_tolerance(x, c, m):
     return np.expm1(s.x[2])
 
 
-def compatible(x, c, m, d, b=np.logspace(-3, 2.5, 40000)):
-    """Range (min, max) of diastolic pressures p for which some b reproduces every speed within
-    reciprocal tolerance d, or None. For fixed b the bounds on log p are an intersection of intervals."""
+def compatible(x, c, m, d):
+    """Exact range (min, max) of diastolic pressures p for which some b > 0 reproduces every speed
+    within reciprocal tolerance d, or None (Supplementary Section S4). With y = 2 log c - m log x and
+    z = x^m - 1, each speed bounds a + b z within e = 2 log(1 + d), where a = log(m b p / 2 rho).
+    The extremes lie at the ends of the feasible slope interval; the maximum is inf if it reaches 0.
+    x must be increasing."""
+    x, c = np.asarray(x, float), np.asarray(c, float)
     e = 2 * np.log1p(d)
-    B = b[:, None]
-    y = 2 * np.log(c) - np.log(m * B * x**m * MMHG / (2 * RHO)) - B * (x**m - 1)
-    lo, hi = (y - e).max(1), (y + e).min(1)
-    ok = lo <= hi
-    if not ok.any():
+    y, z = 2 * np.log(c) - m * np.log(x), x**m - 1
+    i, j = np.triu_indices(len(x), 1)
+    dy, dz = y[j] - y[i], z[j] - z[i]
+    lo_b, hi_b = max(0.0, ((dy - 2 * e) / dz).max()), ((dy + 2 * e) / dz).min()
+    if hi_b <= 0 or lo_b > hi_b:
         return None
-    return float(np.exp(lo[ok].min())), float(np.exp(hi[ok].max()))
+    k = 2 * RHO / (m * MMHG)
+    p_min = k * np.exp((y - e - hi_b * z).max()) / hi_b
+    p_max = k * np.exp((y + e - lo_b * z).min()) / lo_b if lo_b > 0 else np.inf
+    return float(p_min), float(p_max)
 
 
 # Overall profile and age groups of Giudici et al. (2021), Table 1: (diastolic, systolic, gamma).
