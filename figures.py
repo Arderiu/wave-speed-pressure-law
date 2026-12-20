@@ -35,10 +35,10 @@ def fig1(R, c1, c2):
     ax[0].legend(loc="upper left", fontsize=6.5)
     ax[1].plot(dist, P2, color=BLUE, label=f"Area law, $p_2$ = {PD:.1f}")
     ax[1].plot(dist, P1, color=RED, ls="--", label=f"Diameter law, $p_1$ = {p1:.1f}")
-    for k in (40, 170):   # double arrows: the gap is nearly the same at low and high distension
+    for k in (40, 140):   # double arrows: the gap is nearly the same at low and high distension
         ax[1].annotate("", xy=(dist[k], P1[k]), xytext=(dist[k], P2[k]),
                        arrowprops=dict(arrowstyle="<->", color="k", lw=0.6, shrinkA=0, shrinkB=0))
-        ax[1].text(dist[k] + 0.12, (P1[k] + P2[k]) / 2, f"{-d[k]:.1f} mmHg", fontsize=6.5, va="center")
+        ax[1].text(dist[k] + 0.1, P1[k] - 1.5, f"{-d[k]:.1f} mmHg", fontsize=6.5, va="top")   # below both curves
     ax[1].legend(loc="upper left", fontsize=6.5)
     ax[0].set(ylabel="Local wave speed (m/s)")
     ax[1].set(ylabel="Pressure (mmHg)")
