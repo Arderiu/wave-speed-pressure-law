@@ -11,7 +11,7 @@ import sheep
 from model import GAMMA, PD, PS, compatible, invert, pressure, profile, speed
 
 OUT = Path(__file__).parent / "figures"
-BLUE, RED, GREY, GOLD = "#1f4e9c", "#b2182b", "#555555", "#c98a00"
+BLUE, RED, GOLD = "#1f4e9c", "#b2182b", "#c98a00"
 plt.rcParams.update({"font.size": 8, "font.family": "serif", "axes.linewidth": 0.6,
                      "lines.linewidth": 1.1, "legend.frameon": False, "pdf.fonttype": 42})
 
@@ -22,27 +22,33 @@ def panel_labels(axes):
 
 
 def fig1(R, c1, c2):
-    """Same two speeds, different pressures."""
+    """Same two speeds, different pressures: speeds, pressures and their difference."""
     p1, _, b1 = invert(c1, c2, R, 1)
     x = np.linspace(1, R, 200)
-    curves = [(f"Area law, $p_2$ = {PD:.1f}", speed(x, 2, PD, GAMMA), pressure(x, 2, PD, GAMMA), BLUE, "-"),
-              (f"Diameter law, $p_1$ = {p1:.1f}", speed(x, 1, p1, b1), pressure(x, 1, p1, b1), RED, "--")]
-    for off in (-20.0, 20.0):   # an offset leaves every speed unchanged
-        curves.append((f"Area law + offset {off:+.0f}", speed(x, 2, PD, GAMMA),
-                       off + pressure(x, 2, PD, GAMMA), GREY, ":"))
-    fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.3))
-    for lab, c, P, col, ls in curves:
-        ax[0].plot(100 * (x - 1), c, color=col, ls=ls, label=lab)
-        ax[1].plot(100 * (x - 1), P, color=col, ls=ls, label=lab)
-    ax[0].plot([0, 100 * (R - 1)], [c1, c2], "ko", ms=4, zorder=5)
-    ax[0].set(xlabel="Distension $100(D/D_d-1)$ (%)", ylabel="Local wave speed (m/s)")
-    ax[1].set(xlabel="Distension $100(D/D_d-1)$ (%)", ylabel="Pressure (mmHg)")
+    dist = 100 * (x - 1)
+    P2, P1 = pressure(x, 2, PD, GAMMA), pressure(x, 1, p1, b1)
+    fig, ax = plt.subplots(1, 3, figsize=(7.0, 2.2))
+    ax[0].plot(dist, speed(x, 2, PD, GAMMA), color=BLUE, label="Area law")
+    ax[0].plot(dist, speed(x, 1, p1, b1), color=RED, ls="--", label="Diameter law")
+    ax[0].plot([0, 100 * (R - 1)], [c1, c2], "ko", ms=4, zorder=5, label="Supplied speeds")
+    ax[0].legend(loc="upper left", fontsize=6.5)
+    ax[1].plot(dist, P2, color=BLUE, label=f"Area law, $p_2$ = {PD:.1f}")
+    ax[1].plot(dist, P1, color=RED, ls="--", label=f"Diameter law, $p_1$ = {p1:.1f}")
     ax[1].legend(loc="upper left", fontsize=6.5)
-    panel_labels(ax)
+    d = P1 - P2
+    ax[2].plot(dist, d, color="k")
+    ax[2].set(ylim=(-15, 0), yticks=[-15, -10, -5, 0])
+    ax[0].set(ylabel="Local wave speed (m/s)")
+    ax[1].set(ylabel="Pressure (mmHg)")
+    ax[2].set(ylabel="Pressure difference (mmHg)")
+    for a, t in zip(ax, "abc"):
+        a.set_xlabel("Distension $100(D/D_d-1)$ (%)")
+        a.set_title(f"({t})", loc="left", fontsize=8)
     fig.tight_layout()
     fig.savefig(OUT / "tbme_fig1_same_speeds.pdf")
     return {"r": R, "c1": c1, "c2": c2, "p_diameter": float(p1), "b_diameter": b1,
-            "offset_diastolic": [PD - 20, PD + 20]}
+            "difference_diastole": float(d[0]), "difference_peak": float(d[-1]),
+            "difference_range": [float(d.min()), float(d.max())]}
 
 
 def fig2(R):

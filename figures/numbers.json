@@ -5,9 +5,11 @@
   "c2": 7.779504906748908,
   "p_diameter": 64.30099285038087,
   "b_diameter": 8.256668777033594,
-  "offset_diastolic": [
-   55.2,
-   95.2
+  "difference_diastole": -10.899007149619138,
+  "difference_peak": -10.80374117026011,
+  "difference_range": [
+   -10.899007149619138,
+   -10.80374117026011
   ]
  },
  "fig2_three_speed_sets": {
