@@ -22,26 +22,27 @@ def panel_labels(axes):
 
 
 def fig1(R, c1, c2):
-    """Same two speeds, different pressures: speeds, pressures and their difference."""
+    """Same two speeds, different pressures, with the near-constant gap between the laws marked."""
     p1, _, b1 = invert(c1, c2, R, 1)
     x = np.linspace(1, R, 200)
     dist = 100 * (x - 1)
     P2, P1 = pressure(x, 2, PD, GAMMA), pressure(x, 1, p1, b1)
-    fig, ax = plt.subplots(1, 3, figsize=(7.0, 2.2))
+    d = P1 - P2
+    fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.3))
     ax[0].plot(dist, speed(x, 2, PD, GAMMA), color=BLUE, label="Area law")
     ax[0].plot(dist, speed(x, 1, p1, b1), color=RED, ls="--", label="Diameter law")
     ax[0].plot([0, 100 * (R - 1)], [c1, c2], "ko", ms=4, zorder=5, label="Supplied speeds")
     ax[0].legend(loc="upper left", fontsize=6.5)
     ax[1].plot(dist, P2, color=BLUE, label=f"Area law, $p_2$ = {PD:.1f}")
     ax[1].plot(dist, P1, color=RED, ls="--", label=f"Diameter law, $p_1$ = {p1:.1f}")
+    for k in (40, 170):   # double arrows: the gap is nearly the same at low and high distension
+        ax[1].annotate("", xy=(dist[k], P1[k]), xytext=(dist[k], P2[k]),
+                       arrowprops=dict(arrowstyle="<->", color="k", lw=0.6, shrinkA=0, shrinkB=0))
+        ax[1].text(dist[k] + 0.12, (P1[k] + P2[k]) / 2, f"{-d[k]:.1f} mmHg", fontsize=6.5, va="center")
     ax[1].legend(loc="upper left", fontsize=6.5)
-    d = P1 - P2
-    ax[2].plot(dist, d, color="k")
-    ax[2].set(ylim=(-15, 0), yticks=[-15, -10, -5, 0])
     ax[0].set(ylabel="Local wave speed (m/s)")
     ax[1].set(ylabel="Pressure (mmHg)")
-    ax[2].set(ylabel="Pressure difference (mmHg)")
-    for a, t in zip(ax, "abc"):
+    for a, t in zip(ax, "ab"):
         a.set_xlabel("Distension $100(D/D_d-1)$ (%)")
         a.set_title(f"({t})", loc="left", fontsize=8)
     fig.tight_layout()
